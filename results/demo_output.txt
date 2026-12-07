@@ -1,0 +1,88 @@
+
+1. Simulating the plant and ingesting its feeds
+-----------------------------------------------
+         source  rows        sampling missing values
+Plant historian 20160 0 days 00:01:00          0.20%
+   Weather feed  4032 0 days 00:05:00          0.00%
+      Event log   155       irregular            n/a
+Aligned 20,160 minutes x 9 variables; 62 trips logged.
+
+2. Incident on day 8 (before the pump wears out)
+------------------------------------------------
+Twin rebuilt from the last 4 days of data, ending 28 Nov 08:59.
+       cause       effect sign  strength  confidence
+        load   motor_temp    +     0.741        1.00
+  pump_fault coolant_flow    -     0.679        1.00
+coolant_flow   motor_temp    -     0.594        1.00
+ambient_temp cabinet_temp    +     0.325        1.00
+  motor_temp    vibration    +     0.271        1.00
+ambient_temp   motor_temp    +     0.139        1.00
+  motor_temp      failure    +     0.101        0.85
+Against the true graph: 7 correct, 0 missed, 0 false.
+
+Trip risk in the next hour: CausalTwin 88% (90% range 56%-96%), correlation model 99%, simulator truth 80%.
+
+Recommendation:
+Reduce line load by 3.8% and increase coolant flow by 28.6%: predicted trip risk over the next hour falls from 88% to 40%.
+90% of the bootstrap twins put it between 22% and 56%; 50% of them meet the 40% target.
+Why line load matters: line load → motor temperature → trip.
+Why coolant flow matters: coolant flow → motor temperature → trip.
+Knock-on effects after one hour: motor temperature -13.1 °C, vibration -1.5 mm/s.
+Weakest link relied on: motor temperature → trip, found in 85% of bootstrap runs.
+Cabinet temperature: negligible effect (at most 0.0 points), because it has no causal path to a trip.
+Vibration: negligible effect (at most 0.0 points), because it has no causal path to a trip.
+Applied in the simulator, the real risk becomes 28%.
+
+What-if accuracy at 6 high-risk moments (change in trip risk):
+             intervention  real change (avg)  CausalTwin (avg)  correlation model (avg)  CausalTwin error  correlation model error
+     Reduce line load 10%             -0.227            -0.218                   -0.008             0.045                    0.220
+Increase coolant flow 15%             -0.254            -0.250                   -0.000             0.049                    0.253
+     Cool the cabinet 20%              0.000             0.000                   -0.093             0.000                    0.104
+       Damp vibration 30%              0.000             0.000                   -0.001             0.000                    0.002
+
+2. Incident on day 14 (after the pump wears out)
+------------------------------------------------
+Twin rebuilt from the last 4 days of data, ending 04 Dec 08:59.
+       cause       effect sign  strength  confidence
+        load   motor_temp    +     0.656        1.00
+  pump_fault coolant_flow    -     0.551        1.00
+coolant_flow   motor_temp    -     0.506        1.00
+        load coolant_flow    -     0.409        1.00
+ambient_temp cabinet_temp    +     0.316        1.00
+  motor_temp    vibration    +     0.237        1.00
+ambient_temp   motor_temp    +     0.143        1.00
+  motor_temp      failure    +     0.133        0.95
+Against the true graph: 8 correct, 0 missed, 0 false.
+
+Trip risk in the next hour: CausalTwin 73% (90% range 3%-82%), correlation model 100%, simulator truth 66%.
+
+Recommendation:
+Increase coolant flow by 15.9%: predicted trip risk over the next hour falls from 73% to 39%.
+90% of the bootstrap twins put it between 3% and 52%; 60% of them meet the 40% target.
+Why coolant flow matters: coolant flow → motor temperature → trip.
+Knock-on effects after one hour: motor temperature -6.0 °C, vibration -0.7 mm/s.
+Weakest link relied on: motor temperature → trip, found in 95% of bootstrap runs.
+Cabinet temperature: negligible effect (at most 0.0 points), because it has no causal path to a trip.
+Vibration: negligible effect (at most 0.0 points), because it has no causal path to a trip.
+Applied in the simulator, the real risk becomes 37%.
+
+What-if accuracy at 6 high-risk moments (change in trip risk):
+             intervention  real change (avg)  CausalTwin (avg)  correlation model (avg)  CausalTwin error  correlation model error
+     Reduce line load 10%             -0.267            -0.283                   -0.333             0.033                    0.240
+Increase coolant flow 15%             -0.220            -0.242                   -0.152             0.032                    0.217
+     Cool the cabinet 20%              0.000             0.000                   -0.012             0.000                    0.012
+       Damp vibration 30%              0.000             0.000                   -0.001             0.000                    0.002
+
+3. The graph keeps updating
+---------------------------
+New link 'load → coolant_flow' first detected in the window ending 01 Dec 02:59 (pump wear began 30 Nov 15:00).
+
+4. Overall what-if accuracy (both incidents)
+--------------------------------------------
+             intervention  real change (avg)  CausalTwin (avg)  correlation model (avg)  CausalTwin error  correlation model error
+     Reduce line load 10%             -0.247            -0.250                   -0.170             0.039                    0.230
+Increase coolant flow 15%             -0.237            -0.246                   -0.076             0.041                    0.235
+     Cool the cabinet 20%              0.000             0.000                   -0.053             0.000                    0.058
+       Damp vibration 30%              0.000             0.000                   -0.001             0.000                    0.002
+
+Charts and tables saved in C:\Users\prabh\OneDrive\Desktop\CausalTwin\causaltwin\causaltwin\results
