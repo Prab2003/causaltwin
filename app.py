@@ -127,6 +127,37 @@ def jump_to_day(target_day: float):
     st.session_state["day"] = target_day
 
 
+def recommendation_lines(plan, rec, confidence, real_risk=None) -> list:
+    """Recommendation-tab wording, built on planner.explain().
+
+    Display only: the planner's own text (also printed by run_demo.py) is unchanged.
+    """
+    lines = explain(plan, rec, confidence=confidence).split("\n")
+    # The tab's heading already names the plan, so start with the predicted effect instead.
+    out = [f"Predicted trip risk over the next hour falls from {rec.base_risk:.0%} to {plan.risk:.0%}."]
+    truth_line = (f"Applied to the simulator, the real risk becomes {real_risk:.0%}."
+                  if real_risk is not None and not np.isnan(real_risk) else None)
+    for line in lines[1:]:
+        if line.startswith("90% of the bootstrap twins"):
+            out.append(f"Uncertainty range (90% of bootstrap twins): {plan.risk_interval[0]:.0%} to "
+                       f"{plan.risk_interval[1]:.0%}.")
+            if truth_line:
+                out.append(truth_line)
+                truth_line = None
+        else:
+            out.append(line)
+    if truth_line:  # no uncertainty range available: put the ground truth right after the first line
+        out.insert(1, truth_line)
+    # Levers with no causal path: say "no measurable effect" when the best change is under 0.5 points.
+    for v, gain in rec.negligible.items():
+        old = (f"{LABELS[v].capitalize()}: negligible effect (at most {gain * 100:.1f} points), "
+               "because it has no causal path to a trip.")
+        if gain * 100 < 0.5 and old in out:
+            out[out.index(old)] = (f"{LABELS[v].capitalize()}: no measurable effect, "
+                                   "because it has no causal path to a trip.")
+    return out
+
+
 def tab_intro(text: str):
     """One plain-language sentence at the top of a tab saying what it is for."""
     st.markdown(f"**What this tab is for:** {text}")
@@ -290,7 +321,8 @@ with tabs[3]:
     else:
         best = rec.plans[0]
         st.subheader(best.describe(DEFAULT_LEVERS))
-        st.markdown(explain(best, rec, confidence=snap.graph.confidence).replace("\n", "\n\n"))
+        best_real = true_risk(seed, degrade, now, tuple(sorted(best.multipliers().items())))
+        st.markdown("\n\n".join(recommendation_lines(best, rec, snap.graph.confidence, best_real)))
         rows = []
         for p in rec.plans:
             rows.append({"plan": p.describe(DEFAULT_LEVERS), "predicted risk": pct(p.risk),
