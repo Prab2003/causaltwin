@@ -4,7 +4,7 @@
 
 Built for SNH'26, AI track, problem statement SNH-AI-01.
 
-**Live demo:** https://causaltwin-snh.streamlit.app (no installation needed; the first load can take about 30 seconds)
+**Live demo:** https://causaltwin-snh.streamlit.app
 
 ## In plain words
 
