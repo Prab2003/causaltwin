@@ -79,7 +79,7 @@ python -m venv .venv
 # Windows: .venv\Scripts\activate      macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
 
-python run_demo.py            # the full story in the terminal (about 20 s), charts in results/
+python run_demo.py            # the full story in the terminal (under a minute), charts in results/
 streamlit run app.py          # interactive dashboard at http://localhost:8501
 python tests/test_pipeline.py # end-to-end checks against the ground truth
 ```
