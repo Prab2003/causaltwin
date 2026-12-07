@@ -99,14 +99,27 @@ def pct(x):
     return f"{x:.0%}"
 
 
+def jump_to_day(target_day: float):
+    """Button callback: move the stream-position slider to the given day."""
+    st.session_state["day"] = target_day
+
+
+def tab_intro(text: str):
+    """One plain-language sentence at the top of a tab saying what it is for."""
+    st.markdown(f"**What this tab is for:** {text}")
+
+
 # ---------- sidebar ----------
 with st.sidebar:
     st.subheader("Scenario")
     seed = int(st.number_input("Simulation seed", min_value=1, max_value=999, value=7))
     degrade = st.checkbox("Coolant pump starts wearing out on day 10", value=True)
-    day = st.slider("Stream position (day)", 4.25, 14.0, 14.0, 0.25,
+    st.session_state.setdefault("day", 14.0)
+    day = st.slider("Stream position (day)", 4.25, 14.0, step=0.25, key="day",
                     help="Move through time. The twin is rebuilt every 6 hours from the previous 4 days. "
                          "Days 8 and 14 end in a staged overheating incident.")
+    st.button("Jump to incident 1 (day 8)", on_click=jump_to_day, args=(8.0,))
+    st.button("Jump to incident 2 (day 14)", on_click=jump_to_day, args=(14.0,))
     st.subheader("Decision")
     target = st.slider("Acceptable trip risk in the next hour", 10, 70, 40, 5, format="%d%%") / 100
     robust = st.toggle("Robust plan", value=False,
@@ -127,6 +140,19 @@ state = snap.state
 st.title("CausalTwin")
 st.write("Finds why the motor is about to trip, and the smallest change that would prevent it.")
 
+with st.expander("How to read this page", expanded=True):
+    st.markdown(
+        "1. **Warning.** The coloured box below says whether the chance of the motor tripping in the next "
+        "hour is above your acceptable limit (set in the sidebar). Use the sidebar buttons to jump to one "
+        "of the two staged incidents.\n"
+        "2. **Advice.** The **Recommendation** tab gives the smallest change that brings the risk under the limit.\n"
+        "3. **Test it.** The **What-if lab** lets you try any change and compare three answers: CausalTwin, "
+        "the usual AI that only looks at what happens together (the correlation model), and the true answer "
+        "from the simulator.\n"
+        "4. **See why.** The **Causal graph** tab shows the cause-and-effect map behind the advice.\n"
+        "5. **Proof.** The **Proof** tab shows how far off each AI's predictions were from the true answer."
+    )
+
 risk = snap.twin.forecast(state).risk
 lo, hi, _ = snap.ensemble.interval(state)
 c1, c2, c3, c4 = st.columns(4)
@@ -146,6 +172,8 @@ tabs = st.tabs(["Monitor", "Causal graph", "What-if lab", "Recommendation", "Pro
 
 # ---------- monitor ----------
 with tabs[0]:
+    tab_intro("Is the machine in danger right now? This shows the trip risk over the last day and the "
+              "current sensor readings.")
     st.subheader("Risk over the last 24 hours")
     st.line_chart(load_timeline(seed, degrade, now, window_days, alpha, n_boot))
     st.caption("Both models score the same readings every 20 minutes. They often agree on *whether* risk "
@@ -157,6 +185,8 @@ with tabs[0]:
 
 # ---------- causal graph ----------
 with tabs[1]:
+    tab_intro("Why is it at risk? This map shows what causes what, learned from the data; readings that "
+              "only move together without causing each other get no arrow.")
     compare = st.checkbox("Compare with the simulator's true graph", value=False)
     scores, truth = graph_check(snap, run)
     st.graphviz_chart(graph_dot(snap.graph, truth if compare else None))
@@ -185,6 +215,8 @@ with tabs[1]:
 
 # ---------- what-if lab ----------
 with tabs[2]:
+    tab_intro("Test a fix before touching the real machine: move a slider and compare CausalTwin, the "
+              "usual correlation-based AI, and the simulator's true answer.")
     st.write("Hold a change for the next hour and see what the twin expects to happen downstream.")
     cols = st.columns(len(DEFAULT_LEVERS))
     changes = {}
@@ -222,6 +254,8 @@ with tabs[2]:
 
 # ---------- recommendation ----------
 with tabs[3]:
+    tab_intro("What should I change? The smallest change that brings the trip risk under your acceptable "
+              "limit, and why it works.")
     rec = load_plan(seed, degrade, now, window_days, alpha, n_boot, target, robust)
     if not rec.plans and rec.base_risk <= target:
         st.success(f"No intervention needed: predicted risk {pct(rec.base_risk)} is within {pct(target)}.")
@@ -250,6 +284,8 @@ with tabs[3]:
 
 # ---------- proof ----------
 with tabs[4]:
+    tab_intro("Can we trust it? Because the factory is simulated, we know the true effect of every fix "
+              "and can score both AIs against it.")
     st.write("Because the plant is simulated, we know the real effect of every intervention. Below, both "
              "models are scored at the moments in the last day where the twin would have raised an alert, "
              "plus right now. Neither model was ever shown these interventions during training.")
@@ -268,6 +304,8 @@ with tabs[4]:
 
 # ---------- data ----------
 with tabs[5]:
+    tab_intro("Where do the numbers come from? The raw sensor, weather and event feeds, and how they are "
+              "lined up minute by minute.")
     st.write("Three feeds arrive at different rates and are merged onto one per-minute timeline. "
              "Values are only ever carried forward, so no row uses information from the future.")
     st.dataframe(data_quality(**run.raw), hide_index=True)
