@@ -4,6 +4,8 @@
 
 Built for SNH'26, AI track, problem statement SNH-AI-01.
 
+**Live demo:** https://causaltwin-snh.streamlit.app (no installation needed; the first load can take about 30 seconds)
+
 ## In plain words
 
 Unplanned equipment failures are costly. Most predictive-maintenance models can warn that a failure is likely, but they cannot say which change would prevent it, because they learn which readings move together rather than which ones cause each other. CausalTwin learns the cause-and-effect structure of a machine from its data, tests candidate fixes on a virtual copy of it, and recommends the smallest fix that brings the risk below a target. On a simulated factory where the true effects are known, its predictions of how much a fix changes the risk were off by about 4 percentage points for the two effective fixes, against about 23 for a conventional correlation-based model.
