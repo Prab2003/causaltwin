@@ -1,5 +1,9 @@
 # CausalTwin
 
+**A causal digital twin that finds why a machine is about to fail, and the smallest change that would prevent it.**
+
+Built for SNH'26, AI track, problem statement SNH-AI-01.
+
 ## In plain words
 
 Unplanned equipment failures are costly. Most predictive-maintenance models can warn that a failure is likely, but they cannot say which change would prevent it, because they learn which readings move together rather than which ones cause each other. CausalTwin learns the cause-and-effect structure of a machine from its data, tests candidate fixes on a virtual copy of it, and recommends the smallest fix that brings the risk below a target. On a simulated factory where the true effects are known, its predictions of how much a fix changes the risk were off by about 4 percentage points for the two effective fixes, against about 23 for a conventional correlation-based model.
@@ -14,14 +18,10 @@ Start the dashboard (see [Quick start](#quick-start)), then:
 4. **Causal graph.** Select "Compare with the simulator's true graph": every discovered link is correct (shown in green), and the cabinet has no causal path to a trip.
 5. **Proof.** The **Proof** tab scores both models against the ground truth. Averaged over both incidents, CausalTwin's error for the two effective fixes is about 4 percentage points, against about 23 for the correlation model (see [Results](#results)).
 
-**A causal digital twin that finds why a machine is about to fail, and the smallest change that would prevent it.**
-
-Built for SNH'26, AI track, problem statement SNH-AI-01.
-
 A conventional failure model can say "the motor will probably trip in the next hour". It cannot say whether turning down the line, opening the coolant valve or cooling the electrical cabinet would actually help, because it only knows which readings move together. CausalTwin learns *what causes what* from the plant's own data, simulates interventions on that causal model, and recommends the cheapest change that brings the risk under a target, with an honest measure of how sure it is.
 
 ```
-Instead of:  "Motor temperature indicates 88% failure probability."
+Instead of:  "Motor temperature indicates 73% failure probability."
 CausalTwin:  "Increase coolant flow by 15.9%: trip risk over the next hour falls from 73% to 39%.
               Cooling the cabinet or damping vibration: negligible effect, no causal path to a trip."
 ```
@@ -98,7 +98,7 @@ streamlit run app.py          # interactive dashboard at http://localhost:8501
 python tests/test_pipeline.py # end-to-end checks against the ground truth
 ```
 
-In the dashboard, move the stream position to day 8 or day 14 to see the staged incidents, try interventions in the What-if lab, and open the Proof tab for the scorecard.
+In the dashboard, use the Jump to incident buttons in the sidebar to see the staged incidents, try interventions in the What-if lab, and open the Proof tab for the scorecard.
 
 ## Using your own data
 

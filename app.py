@@ -9,7 +9,7 @@ from causaltwin.engine import CausalTwinEngine, EngineConfig
 from causaltwin.evaluate import (WHATIF_TESTS, benchmark_summary, graph_check, high_risk_moments,
                                  whatif_benchmark)
 from causaltwin.ingest import align_feeds, data_quality
-from causaltwin.plant import MINUTES_PER_DAY, Plant, PlantConfig
+from causaltwin.plant import MINUTES_PER_DAY, START_TIME, Plant, PlantConfig
 from causaltwin.planner import DEFAULT_LEVERS, LABELS, UNITS, InterventionPlanner, explain
 
 st.set_page_config(page_title="CausalTwin", page_icon="⚙️", layout="wide")
@@ -99,6 +99,29 @@ def pct(x):
     return f"{x:.0%}"
 
 
+# Times are shown as simulation days rather than calendar dates. Day 0 is the date the simulation
+# starts on, so the staged incidents fall on Day 8 and Day 14 and pump wear begins on Day 10, 15:00.
+SIM_DAY0 = START_TIME.normalize()
+
+
+def sim_label(ts, seconds: bool = False) -> str:
+    """'Day 14, 14:59' for a timestamp (display only)."""
+    day = (ts.normalize() - SIM_DAY0).days
+    return f"Day {day}, {ts:%H:%M:%S}" if seconds else f"Day {day}, {ts:%H:%M}"
+
+
+def sim_days(index) -> pd.Index:
+    """Timestamps -> simulation day as a number (14.5 = Day 14, 12:00), for chart axes."""
+    return pd.Index(((index - SIM_DAY0) / pd.Timedelta(days=1)).round(4), name="simulation day")
+
+
+def sim_table(df: pd.DataFrame, seconds: bool = False) -> pd.DataFrame:
+    """Copy of a raw feed with its timestamp column shown as simulation time."""
+    out = df.copy()
+    out["timestamp"] = out["timestamp"].map(lambda t: sim_label(t, seconds))
+    return out.rename(columns={"timestamp": "time"})
+
+
 def jump_to_day(target_day: float):
     """Button callback: move the stream-position slider to the given day."""
     st.session_state["day"] = target_day
@@ -114,7 +137,7 @@ with st.sidebar:
     st.subheader("Scenario")
     seed = int(st.number_input("Simulation seed", min_value=1, max_value=999, value=7))
     degrade = st.checkbox("Coolant pump starts wearing out on day 10", value=True)
-    st.session_state.setdefault("day", 14.0)
+    st.session_state.setdefault("day", 8.0)
     day = st.slider("Stream position (day)", 4.25, 14.0, step=0.25, key="day",
                     help="Move through time. The twin is rebuilt every 6 hours from the previous 4 days. "
                          "Days 8 and 14 end in a staged overheating incident.")
@@ -156,13 +179,13 @@ with st.expander("How to read this page", expanded=True):
 risk = snap.twin.forecast(state).risk
 lo, hi, _ = snap.ensemble.interval(state)
 c1, c2, c3, c4 = st.columns(4)
-c1.metric("Trip risk, next hour (CausalTwin)", pct(risk), help=f"90% of bootstrap twins: {pct(lo)} to {pct(hi)}")
-c2.metric("Correlation model says", pct(snap.baseline.risk(state)))
-c3.metric("Simulator ground truth", pct(true_risk(seed, degrade, now, ())))
+c1.metric("Risk (CausalTwin)", pct(risk),
+          help=f"Uncertainty range (90% of bootstrap twins): {pct(lo)} to {pct(hi)}")
+c2.metric("Risk (correlation model)", pct(snap.baseline.risk(state)))
+c3.metric("Risk (ground truth)", pct(true_risk(seed, degrade, now, ())))
 c4.metric("Motor temperature", f"{state['motor_temp']:.1f} °C")
-st.caption(f"Now: {snap.timestamp:%a %d %b %Y, %H:%M}. Twin last rebuilt at "
-           f"{frame.index[snap.fit_end - 1]:%d %b %H:%M} from {window_days:g} days of history. "
-           f"90% range across bootstrap twins: {pct(lo)} to {pct(hi)}.")
+st.caption(f"Now: {sim_label(snap.timestamp)}. Twin last rebuilt at {sim_label(frame.index[snap.fit_end - 1])} "
+           f"from {window_days:g} days of history.")
 if risk > target:
     st.error(f"Trip risk is above the acceptable {pct(target)}. See the recommendation tab.")
 else:
@@ -172,12 +195,14 @@ tabs = st.tabs(["Monitor", "Causal graph", "What-if lab", "Recommendation", "Pro
 
 # ---------- monitor ----------
 with tabs[0]:
-    tab_intro("Is the machine in danger right now? This shows the trip risk over the last day and the "
-              "current sensor readings.")
+    tab_intro("Current status: the trip risk over the last 24 hours, as scored by both models, and the "
+              "latest sensor readings.")
     st.subheader("Risk over the last 24 hours")
-    st.line_chart(load_timeline(seed, degrade, now, window_days, alpha, n_boot))
+    timeline = load_timeline(seed, degrade, now, window_days, alpha, n_boot)
+    st.line_chart(timeline.set_axis(sim_days(timeline.index), axis=0))
     st.caption("Both models score the same readings every 20 minutes. They often agree on *whether* risk "
-               "is high; they disagree on *what to do about it*.")
+               "is high; they disagree on *what to do about it*. Horizontal axis: simulation day "
+               "(8.5 = Day 8, 12:00).")
     st.subheader("Current readings")
     readings = pd.DataFrame([{"variable": LABELS[v], "value": round(state[v], 2), "unit": UNITS.get(v, "")}
                              for v in snap.twin.variables])
@@ -185,8 +210,8 @@ with tabs[0]:
 
 # ---------- causal graph ----------
 with tabs[1]:
-    tab_intro("Why is it at risk? This map shows what causes what, learned from the data; readings that "
-              "only move together without causing each other get no arrow.")
+    tab_intro("The cause-and-effect structure learned from the data. Readings that are correlated but not "
+              "causally linked have no arrow between them.")
     compare = st.checkbox("Compare with the simulator's true graph", value=False)
     scores, truth = graph_check(snap, run)
     st.graphviz_chart(graph_dot(snap.graph, truth if compare else None))
@@ -208,15 +233,15 @@ with tabs[1]:
     default = [e for e in ("load → coolant_flow", "motor_temp → failure", "coolant_flow → motor_temp") if e in options]
     chosen = st.multiselect("Links to show", options, default=default)
     if chosen:
-        st.line_chart(history[chosen])
+        st.line_chart(history[chosen].set_axis(sim_days(history.index), axis=0))
     st.caption("Discovery re-run every 12 hours on a sliding window. With pump wear switched on, a new link "
                "from line load to coolant flow appears after day 10: under heavy load the worn pump can no "
-               "longer keep the coolant flowing.")
+               "longer keep the coolant flowing. Horizontal axis: simulation day.")
 
 # ---------- what-if lab ----------
 with tabs[2]:
-    tab_intro("Test a fix before touching the real machine: move a slider and compare CausalTwin, the "
-              "usual correlation-based AI, and the simulator's true answer.")
+    tab_intro("Test a change before applying it to the machine, and compare the predictions of CausalTwin, "
+              "a conventional correlation-based model and the simulator's ground truth.")
     st.write("Hold a change for the next hour and see what the twin expects to happen downstream.")
     cols = st.columns(len(DEFAULT_LEVERS))
     changes = {}
@@ -254,8 +279,8 @@ with tabs[2]:
 
 # ---------- recommendation ----------
 with tabs[3]:
-    tab_intro("What should I change? The smallest change that brings the trip risk under your acceptable "
-              "limit, and why it works.")
+    tab_intro("The smallest change that brings the trip risk below the acceptable limit, and the causal "
+              "path it acts on.")
     rec = load_plan(seed, degrade, now, window_days, alpha, n_boot, target, robust)
     if not rec.plans and rec.base_risk <= target:
         st.success(f"No intervention needed: predicted risk {pct(rec.base_risk)} is within {pct(target)}.")
@@ -284,8 +309,8 @@ with tabs[3]:
 
 # ---------- proof ----------
 with tabs[4]:
-    tab_intro("Can we trust it? Because the factory is simulated, we know the true effect of every fix "
-              "and can score both AIs against it.")
+    tab_intro("Because the factory is simulated, the true effect of every change is known, so both models' "
+              "predictions can be scored against it.")
     st.write("Because the plant is simulated, we know the real effect of every intervention. Below, both "
              "models are scored at the moments in the last day where the twin would have raised an alert, "
              "plus right now. Neither model was ever shown these interventions during training.")
@@ -304,17 +329,20 @@ with tabs[4]:
 
 # ---------- data ----------
 with tabs[5]:
-    tab_intro("Where do the numbers come from? The raw sensor, weather and event feeds, and how they are "
-              "lined up minute by minute.")
+    tab_intro("The raw sensor, weather and event feeds, and how they are aligned onto one per-minute "
+              "timeline.")
     st.write("Three feeds arrive at different rates and are merged onto one per-minute timeline. "
              "Values are only ever carried forward, so no row uses information from the future.")
     st.dataframe(data_quality(**run.raw), hide_index=True)
     a, b = st.columns(2)
     a.write("Plant historian (1 minute, with gaps)")
-    a.dataframe(run.raw["historian"].iloc[now - 15:now + 1], hide_index=True)
+    a.dataframe(sim_table(run.raw["historian"].iloc[now - 15:now + 1]), hide_index=True)
     b.write("Weather feed (5 minutes)")
-    b.dataframe(run.raw["weather"][run.raw["weather"]["timestamp"] <= frame.index[now]].tail(8), hide_index=True)
+    b.dataframe(sim_table(run.raw["weather"][run.raw["weather"]["timestamp"] <= frame.index[now]].tail(8)),
+                hide_index=True)
     st.write("Event log (irregular)")
-    st.dataframe(run.raw["events"][run.raw["events"]["timestamp"] <= frame.index[now]].tail(12), hide_index=True)
+    st.dataframe(sim_table(run.raw["events"][run.raw["events"]["timestamp"] <= frame.index[now]].tail(12),
+                           seconds=True), hide_index=True)
     st.write("Aligned table the twin learns from")
-    st.dataframe(frame.iloc[now - 10:now + 1].round(2))
+    aligned = frame.iloc[now - 10:now + 1].round(2)
+    st.dataframe(aligned.set_axis(pd.Index([sim_label(t) for t in aligned.index], name="time"), axis=0))
