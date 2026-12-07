@@ -142,15 +142,15 @@ st.write("Finds why the motor is about to trip, and the smallest change that wou
 
 with st.expander("How to read this page", expanded=True):
     st.markdown(
-        "1. **Warning.** The coloured box below says whether the chance of the motor tripping in the next "
-        "hour is above your acceptable limit (set in the sidebar). Use the sidebar buttons to jump to one "
-        "of the two staged incidents.\n"
-        "2. **Advice.** The **Recommendation** tab gives the smallest change that brings the risk under the limit.\n"
-        "3. **Test it.** The **What-if lab** lets you try any change and compare three answers: CausalTwin, "
-        "the usual AI that only looks at what happens together (the correlation model), and the true answer "
-        "from the simulator.\n"
-        "4. **See why.** The **Causal graph** tab shows the cause-and-effect map behind the advice.\n"
-        "5. **Proof.** The **Proof** tab shows how far off each AI's predictions were from the true answer."
+        "1. **Alert.** The status box below shows whether the trip risk for the next hour exceeds the "
+        "acceptable limit set in the sidebar. The sidebar buttons jump to the two staged incidents.\n"
+        "2. **Recommendation.** The **Recommendation** tab gives the smallest change that brings the risk "
+        "below the limit, and the causal path it acts on.\n"
+        "3. **What-if lab.** Test any change and compare three predictions: CausalTwin, a conventional "
+        "correlation-based model, and the simulator's ground truth.\n"
+        "4. **Causal graph.** The **Causal graph** tab shows the cause-and-effect structure behind the "
+        "recommendation, with the confidence of each link.\n"
+        "5. **Proof.** The **Proof** tab measures how far each model's predictions are from the ground truth."
     )
 
 risk = snap.twin.forecast(state).risk

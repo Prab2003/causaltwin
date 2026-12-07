@@ -2,17 +2,17 @@
 
 ## In plain words
 
-Machines break down, and every breakdown in a factory costs time and money. Most AI can warn you that a failure is coming, but it can't tell you what to change, because it confuses things that simply happen together with things that actually cause each other. CausalTwin finds the real causes, tests possible fixes on a virtual copy of the machine, and recommends the smallest fix that works. We tested it on a simulated factory where the true answers are known: for the two fixes that really lower the risk, CausalTwin's predictions were about 4 percentage points off, against about 23 for the usual approach.
+Unplanned equipment failures are costly. Most predictive-maintenance models can warn that a failure is likely, but they cannot say which change would prevent it, because they learn which readings move together rather than which ones cause each other. CausalTwin learns the cause-and-effect structure of a machine from its data, tests candidate fixes on a virtual copy of it, and recommends the smallest fix that brings the risk below a target. On a simulated factory where the true effects are known, its predictions of how much a fix changes the risk were off by about 4 percentage points for the two effective fixes, against about 23 for a conventional correlation-based model.
 
-## 60-second tour
+## Demo walkthrough
 
 Start the dashboard (see [Quick start](#quick-start)), then:
 
-1. **Warning.** In the sidebar, click **Jump to incident 1 (day 8)**. The red box says the risk of the motor tripping in the next hour is above the acceptable 40%.
-2. **Advice.** Open the **Recommendation** tab: the smallest change that brings the risk under 40%, and why it works.
-3. **Test it.** Open the **What-if lab**. Set cabinet temperature to −20%: the usual AI (the correlation model) predicts a big drop in risk, but the simulator's true answer shows no change. Set it back to 0 and set coolant flow to +15%: CausalTwin and the true answer both show the risk falling, while the usual AI predicts almost no change.
-4. **See why.** Open the **Causal graph** tab and tick "Compare with the simulator's true graph": every cause-and-effect arrow CausalTwin found turns green (correct), and the cabinet has no arrow leading to a trip.
-5. **Proof.** Open the **Proof** tab: CausalTwin's prediction errors are far smaller than the usual AI's.
+1. **Alert.** In the sidebar, select **Jump to incident 1 (day 8)**. The alert shows that the trip risk for the next hour exceeds the 40% limit.
+2. **Recommendation.** The **Recommendation** tab gives the smallest change that brings the risk below 40%, the causal path it acts on, and its uncertainty range.
+3. **What-if lab.** Set cabinet temperature to −20%: the correlation model predicts a large drop in risk, while the simulator's ground truth shows no change. Reset it to 0 and set coolant flow to +15%: CausalTwin and the ground truth both show a substantial reduction, while the correlation model predicts almost none.
+4. **Causal graph.** Select "Compare with the simulator's true graph": every discovered link is correct (shown in green), and the cabinet has no causal path to a trip.
+5. **Proof.** The **Proof** tab scores both models against the ground truth. Averaged over both incidents, CausalTwin's error for the two effective fixes is about 4 percentage points, against about 23 for the correlation model (see [Results](#results)).
 
 **A causal digital twin that finds why a machine is about to fail, and the smallest change that would prevent it.**
 
