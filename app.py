@@ -1,16 +1,19 @@
 """CausalTwin dashboard.  Run with:  streamlit run app.py"""
 from __future__ import annotations
 
+import altair as alt
 import numpy as np
 import pandas as pd
 import streamlit as st
 
 from causaltwin.engine import CausalTwinEngine, EngineConfig
 from causaltwin.evaluate import (WHATIF_TESTS, benchmark_summary, graph_check, high_risk_moments,
-                                 whatif_benchmark)
+                                 true_attribution, whatif_benchmark)
 from causaltwin.ingest import align_feeds, data_quality
 from causaltwin.plant import MINUTES_PER_DAY, START_TIME, Plant, PlantConfig
 from causaltwin.planner import DEFAULT_LEVERS, LABELS, UNITS, InterventionPlanner, explain
+from causaltwin.rootcause import (NO_ROLE, SYMPTOM, abnormal_readings, attribute, compare_table, normal_levels,
+                                  path_text, root_causes, value_text)
 
 st.set_page_config(page_title="CausalTwin", page_icon="⚙️", layout="wide")
 
@@ -60,6 +63,17 @@ def load_benchmark(seed, degrade, now, window_days, alpha, n_boot):
     snap = load_snapshot(seed, degrade, now, window_days, alpha, n_boot)
     moments = sorted(set(high_risk_moments(snap, frame, k=6) + [now]))
     return whatif_benchmark(snap, run, moments)
+
+
+@st.cache_resource(show_spinner="Working out why the risk is high...")
+def load_rootcause(seed, degrade, now, window_days, alpha, n_boot):
+    run, frame = load_plant(seed, degrade)
+    snap = load_snapshot(seed, degrade, now, window_days, alpha, n_boot)
+    roots = root_causes(snap.graph)
+    normal = normal_levels(frame, snap.fit_start, snap.fit_end, roots)
+    why = attribute(snap.twin, snap.state, roots, normal)
+    ranked = abnormal_readings(frame, snap.fit_start, snap.fit_end, snap.state, snap.twin.variables)
+    return why, true_attribution(run, now, why), ranked
 
 
 @st.cache_data(show_spinner=False)
@@ -163,6 +177,45 @@ def tab_intro(text: str):
     st.markdown(f"**What this tab is for:** {text}")
 
 
+EFFECT_COLORS = {"raises the risk": "#C2410C", "lowers the risk": "#0E7C86", "at normal": "#8A9BA3"}
+
+
+def contribution_chart(why):
+    """Horizontal bars: points of next-hour trip risk each root cause adds (orange) or takes away (teal)."""
+    rows = []
+    for c in why.current:
+        p = why.points.get(c, 0.0)
+        rows.append({"root cause": f"{LABELS[c].capitalize()} ({value_text(c, why.current[c])})",
+                     "points": round(p, 1),
+                     "effect": "at normal" if c not in why.points else
+                               "raises the risk" if p >= 0 else "lowers the risk"})
+    data = pd.DataFrame(rows)
+    present = [e for e in EFFECT_COLORS if e in set(data["effect"])]
+    return alt.Chart(data).mark_bar().encode(
+        x=alt.X("points:Q", title="points of next-hour trip risk"),
+        y=alt.Y("root cause:N", sort="-x", title=None, axis=alt.Axis(labelLimit=320)),
+        color=alt.Color("effect:N", title=None, legend=alt.Legend(orient="bottom"),
+                        scale=alt.Scale(domain=present, range=[EFFECT_COLORS[e] for e in present])),
+        tooltip=["root cause", "points", "effect"],
+    ).properties(height=80 + 45 * len(rows))
+
+
+def rootcause_lines(why) -> list:
+    """One line per root cause: its value, its share (saying clearly when it lowers the risk) and its path."""
+    lines = []
+    for c in sorted(why.current, key=lambda c: -why.points.get(c, float("-inf"))):
+        if c not in why.points:
+            effect = "is at its normal level, so it adds nothing"
+        elif why.points[c] >= 0:
+            effect = f"adds **{why.points[c]:.1f} points**"
+        else:
+            effect = f"is currently **lowering** the risk by {-why.points[c]:.1f} points"
+        routes = "; ".join(path_text(p) for p in why.paths[c])
+        lines.append(f"**{LABELS[c].capitalize()}** ({value_text(c, why.current[c])}, normally "
+                     f"{value_text(c, why.normal[c])}) {effect}. Path: {routes}.")
+    return lines
+
+
 # ---------- sidebar ----------
 with st.sidebar:
     st.subheader("Scenario")
@@ -200,11 +253,13 @@ with st.expander("How to read this page", expanded=True):
         "acceptable limit set in the sidebar. The sidebar buttons jump to the two staged incidents.\n"
         "2. **Recommendation.** The **Recommendation** tab gives the smallest change that brings the risk "
         "below the limit, and the causal path it acts on.\n"
-        "3. **What-if lab.** Test any change and compare three predictions: CausalTwin, a conventional "
+        "3. **Root cause.** The **Root cause** tab explains why the risk is high right now: how many points "
+        "of the risk each root cause adds, checked against the simulator's ground truth.\n"
+        "4. **What-if lab.** Test any change and compare three predictions: CausalTwin, a conventional "
         "correlation-based model, and the simulator's ground truth.\n"
-        "4. **Causal graph.** The **Causal graph** tab shows the cause-and-effect structure behind the "
+        "5. **Causal graph.** The **Causal graph** tab shows the cause-and-effect structure behind the "
         "recommendation, with the confidence of each link.\n"
-        "5. **Proof.** The **Proof** tab measures how far each model's predictions are from the ground truth."
+        "6. **Proof.** The **Proof** tab measures how far each model's predictions are from the ground truth."
     )
 
 risk = snap.twin.forecast(state).risk
@@ -222,7 +277,7 @@ if risk > target:
 else:
     st.success(f"Trip risk is within the acceptable {pct(target)}.")
 
-tabs = st.tabs(["Monitor", "Causal graph", "What-if lab", "Recommendation", "Proof", "Data"])
+tabs = st.tabs(["Monitor", "Causal graph", "What-if lab", "Recommendation", "Root cause", "Proof", "Data"])
 
 # ---------- monitor ----------
 with tabs[0]:
@@ -339,8 +394,49 @@ with tabs[3]:
     st.caption("Costs are relative weights per percent of change (lost output for load, pump energy for "
                "coolant), so the planner prefers the cheapest way to reach the target.")
 
-# ---------- proof ----------
+# ---------- root cause ----------
 with tabs[4]:
+    tab_intro("Why is the trip risk high right now? How many points of the next-hour trip risk each root "
+              "cause adds, compared with its normal level.")
+    why, why_true, ranked = load_rootcause(seed, degrade, now, window_days, alpha, n_boot)
+    if not why.current:
+        st.info("The twin found no causal path to a trip in this learning window, so there is nothing to attribute.")
+    else:
+        left, right = st.columns([5, 4])
+        with left:
+            st.subheader("CausalTwin's explanation")
+            st.write(f"Together the root causes add **{why.total:+.1f} points** to the next-hour trip risk. If "
+                     f"every root cause were at its normal level, the risk would be **{pct(why.risk_normal)}**.")
+            st.altair_chart(contribution_chart(why))
+            st.markdown("\n\n".join(rootcause_lines(why)))
+            symptoms = ", ".join(LABELS[v] for v in why.with_role(SYMPTOM))
+            no_role = ", ".join(LABELS[v] for v in why.with_role(NO_ROLE))
+            st.markdown(f"**Symptoms** (effects of the problem, not causes): {symptoms or 'none'}.  \n"
+                        f"**No causal role** (no path to a trip): {no_role or 'none'}.")
+            st.caption(f"Normal = median of the {window_days:g}-day learning window (the pump is normally off). "
+                       "Each share is a Shapley value: the average drop in risk from bringing that cause back to "
+                       "normal, over every order of doing so, so the shares add up to the total. Computed with "
+                       "600 simulated futures per scenario (the headline risk uses 300), so it can differ from "
+                       "the headline by about a point.")
+        with right:
+            st.subheader("Simulator ground truth")
+            st.dataframe(compare_table(why, why_true)[["root cause", "CausalTwin", "simulator truth"]],
+                         hide_index=True)
+            st.caption(f"The same question asked of the simulator itself. With every root cause at normal, the "
+                       f"risk would be {pct(why_true.risk_normal)} in the simulator "
+                       f"({pct(why.risk_normal)} according to CausalTwin).")
+            st.subheader("Typical approach: most abnormal readings")
+            typical = pd.DataFrame([{"reading": LABELS[r.variable], "now": value_text(r.variable, r.value),
+                                     "z": round(r.z, 1), "real role": why_true.roles.get(r.variable, NO_ROLE)}
+                                    for r in ranked.head(5).itertuples()])
+            st.dataframe(typical, hide_index=True)
+            st.caption("The usual alarm view ranks readings by how far they are from normal (z-score against the "
+                       "learning window; a pump fault counts only when it is on). It uses no cause-and-effect "
+                       "knowledge. z = how many standard deviations from the average; real role = the reading's "
+                       "part in the simulator's true graph.")
+
+# ---------- proof ----------
+with tabs[5]:
     tab_intro("Because the factory is simulated, the true effect of every change is known, so both models' "
               "predictions can be scored against it.")
     st.write("Because the plant is simulated, we know the real effect of every intervention. Below, both "
@@ -360,7 +456,7 @@ with tabs[4]:
              f"{scores['false links']} false and {scores['missed links']} missed links.")
 
 # ---------- data ----------
-with tabs[5]:
+with tabs[6]:
     tab_intro("The raw sensor, weather and event feeds, and how they are aligned onto one per-minute "
               "timeline.")
     st.write("Three feeds arrive at different rates and are merged onto one per-minute timeline. "

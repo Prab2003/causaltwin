@@ -50,6 +50,17 @@ At the day-8 incident the correlation model claims that cooling the cabinet cuts
 | Day 8 | 88% / 80% | Reduce line load 3.8% and increase coolant flow 28.6% | 28% |
 | Day 14 | 73% / 66% | Increase coolant flow 15.9% | 37% |
 
+**It explains why the risk is high, and the explanation is checked.** The twin shares out the current trip risk among the root causes it found upstream of a trip (outside air temperature, line load and pump faults), each measured against its normal level: the median of the last 4 days, with the pump normally off. The shares are Shapley values, so they add up to the total. At the day-14 incident (points of next-hour trip risk):
+
+| Root cause | Now | Normal | CausalTwin | Real (simulator) |
+|---|---|---|---|---|
+| Pump fault | on | off | +35.9 | +32.5 |
+| Outside air temperature | 33.2 °C | 27.9 °C | +16.7 | +14.6 |
+| Line load | 64.9% | 61.3% | +11.3 | +10.1 |
+| Total | | | +64.0 | +57.2 |
+
+With every root cause back at normal, the risk would be 10% (simulator: 9%). Across the 12 high-risk moments of both incidents, the twin's shares were off by 2.5 points on average, and it named the same top root cause as the simulator at all 12. The usual alarm view, which flags the most abnormal reading, pointed at a root cause at only 5 of the 12 moments (coolant flow, an intermediate step, at 4; motor temperature or vibration, both symptoms, at 3), and at the true top root cause at 4.
+
 **Causal discovery is accurate.** On the demo plant the discovered graph matches the true one exactly at both incidents (7 of 7 and 8 of 8 links, no false links). Across 6 different random plants and 24 learning windows: precision 96.7%, recall 98.9% (180 true links).
 
 **The graph updates itself.** On day 10 the coolant pump starts wearing out, so heavy load begins to starve the coolant loop. The new link *line load → coolant flow* is detected about 12 hours later, and from then on the recommendation accounts for it.
@@ -62,6 +73,7 @@ At the day-8 incident the correlation model claims that cooling the cabinet cuts
 | Discover causal relationships; separate correlation from causation | `causaltwin/discovery.py`: time-lagged conditional-independence tests (PCMCI-style for rare events) |
 | Dynamic causal graph | `CausalTwinEngine` rebuilds the graph every 6 hours on a sliding 4-day window; `graph_history` tracks links appearing and fading |
 | What-if simulator and downstream effects | `causaltwin/twin.py`: one model per variable wired by the graph; interventions use the do-operator and ripple through every descendant |
+| Determine why it is failing | `causaltwin/rootcause.py`: finds the root causes upstream of a trip in the discovered graph and shares out the current risk among them (Shapley values over do-interventions on the twin), with each cause's causal path and the symptoms named; `evaluate.py` checks the shares against the simulator |
 | Smallest intervention recommendation | `causaltwin/planner.py`: bisection over each lever and pairs of levers, ranked by cost; optional robust mode |
 | Confidence and explanation layer | Block-bootstrap confidence for every link, an ensemble of bootstrap twins for risk intervals, and plain-language explanations naming the causal path and its weakest link |
 | Demonstration | `app.py` (Streamlit dashboard), `run_demo.py` (command line), `results/` (charts and tables) |
@@ -118,6 +130,7 @@ causaltwin/
   discovery.py          time-lagged causal discovery + bootstrap confidence
   twin.py               structural models, do-interventions, Monte Carlo risk
   planner.py            smallest-intervention search and explanations
+  rootcause.py          root-cause attribution: why the risk is high right now
   baseline.py           correlation-only model used for comparison
   engine.py             sliding-window refits and risk timeline
   evaluate.py           scoring against the ground truth
@@ -133,6 +146,7 @@ docs/HOW_IT_WORKS.md    plain-language guide to the method
 - **Rare events are the weakest point.** With only a handful of trips in a window, the link to the trip has lower bootstrap confidence, and the dashboard says so.
 - **The twin is somewhat conservative:** in these runs it put the current risk 6–8 points above the true value.
 - **Lever costs are assumed weights** and would come from the plant's operators in practice.
+- **Root-cause shares depend on what counts as "normal"** (here, the 4-day median, with the pump normally off). Against a different baseline, such as a design value, the shares would differ.
 
 ## Technology and credits
 

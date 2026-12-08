@@ -4,3 +4,4 @@ scikit-learn>=1.4
 networkx>=3.2
 matplotlib>=3.8
 streamlit>=1.36
+altair>=5.0

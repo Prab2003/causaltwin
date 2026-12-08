@@ -22,6 +22,19 @@ Against the true graph: 7 correct, 0 missed, 0 false.
 
 Trip risk in the next hour: CausalTwin 88% (90% range 56%-96%), correlation model 99%, simulator truth 80%.
 
+Why is the risk high? Points of next-hour trip risk each root cause adds, compared with its normal level (median of the last 4 days; pump normally off):
+             root cause     now  normal CausalTwin simulator truth
+             pump fault      on     off  +42.1 pts       +39.8 pts
+outside air temperature 34.1 °C 28.1 °C  +16.0 pts       +18.0 pts
+              line load  68.4 %  66.2 %   +3.6 pts        +4.1 pts
+                  total                  +61.6 pts       +62.0 pts
+Risk now -> with every root cause at normal: CausalTwin 88% -> 27%, simulator truth 81% -> 19% (600 and 1,500 simulated futures per scenario).
+  outside air temperature: outside air temperature → motor temperature → trip
+  line load: line load → motor temperature → trip
+  pump fault: pump fault → coolant flow → motor temperature → trip
+Symptoms (effects, not causes): motor temperature, vibration. No causal role: cabinet temperature, line voltage.
+Most abnormal readings (the usual alarm view): motor temperature (z = 2.5, symptom); pump fault (z = 1.9, root cause); vibration (z = 1.9, symptom).
+
 Recommendation:
 Reduce line load by 3.8% and increase coolant flow by 28.6%: predicted trip risk over the next hour falls from 88% to 40%.
 90% of the bootstrap twins put it between 22% and 56%; 50% of them meet the 40% target.
@@ -40,6 +53,15 @@ Increase coolant flow 15%             -0.254            -0.250                  
      Cool the cabinet 20%              0.000             0.000                   -0.093             0.000                    0.104
        Damp vibration 30%              0.000             0.000                   -0.001             0.000                    0.002
 
+Root-cause attribution at 6 high-risk moments (points of trip risk, CausalTwin / simulator truth):
+      moment outside air temperature     line load    pump fault mean abs error top cause (twin / truth) match       most abnormal reading
+27 Nov 17:29           +13.6 / +15.3  +9.9 / +11.4 +46.6 / +42.4            2.5  pump fault / pump fault   yes motor temperature (symptom)
+27 Nov 20:44             +3.6 / +2.9   -1.0 / -0.8 +37.5 / +24.9            4.5  pump fault / pump fault   yes         vibration (symptom)
+27 Nov 22:44             -7.1 / -5.8   +8.4 / +6.5 +34.8 / +23.0            5.0  pump fault / pump fault   yes     pump fault (root cause)
+28 Nov 04:14             -9.4 / -9.6 +38.0 / +36.0 +43.6 / +40.2            1.9  pump fault / pump fault   yes      line load (root cause)
+28 Nov 12:29           +16.3 / +15.8   +0.3 / +0.3 +43.1 / +34.9            2.9  pump fault / pump fault   yes     pump fault (root cause)
+28 Nov 14:59           +15.8 / +17.9   +3.6 / +4.2 +42.1 / +39.9            1.6  pump fault / pump fault   yes motor temperature (symptom)
+
 2. Incident on day 14 (after the pump wears out)
 ------------------------------------------------
 Twin rebuilt from the last 4 days of data, ending 04 Dec 08:59.
@@ -55,6 +77,19 @@ ambient_temp   motor_temp    +     0.143        1.00
 Against the true graph: 8 correct, 0 missed, 0 false.
 
 Trip risk in the next hour: CausalTwin 73% (90% range 3%-82%), correlation model 100%, simulator truth 66%.
+
+Why is the risk high? Points of next-hour trip risk each root cause adds, compared with its normal level (median of the last 4 days; pump normally off):
+             root cause     now  normal CausalTwin simulator truth
+             pump fault      on     off  +35.9 pts       +32.5 pts
+outside air temperature 33.2 °C 27.9 °C  +16.7 pts       +14.6 pts
+              line load  64.9 %  61.3 %  +11.3 pts       +10.1 pts
+                  total                  +64.0 pts       +57.2 pts
+Risk now -> with every root cause at normal: CausalTwin 74% -> 10%, simulator truth 66% -> 9% (600 and 1,500 simulated futures per scenario).
+  outside air temperature: outside air temperature → motor temperature → trip
+  line load: line load → coolant flow → motor temperature → trip; line load → motor temperature → trip
+  pump fault: pump fault → coolant flow → motor temperature → trip
+Symptoms (effects, not causes): motor temperature, vibration. No causal role: cabinet temperature, line voltage.
+Most abnormal readings (the usual alarm view): coolant flow (z = 2.6, intermediate step); pump fault (z = 2.5, root cause); vibration (z = 2.3, symptom).
 
 Recommendation:
 Increase coolant flow by 15.9%: predicted trip risk over the next hour falls from 73% to 39%.
@@ -73,6 +108,15 @@ Increase coolant flow 15%             -0.220            -0.242                  
      Cool the cabinet 20%              0.000             0.000                   -0.012             0.000                    0.012
        Damp vibration 30%              0.000             0.000                   -0.001             0.000                    0.002
 
+Root-cause attribution at 6 high-risk moments (points of trip risk, CausalTwin / simulator truth):
+      moment outside air temperature     line load    pump fault mean abs error top cause (twin / truth) match            most abnormal reading
+03 Dec 18:14           +14.0 / +11.8 +57.0 / +61.2     at normal            3.2    line load / line load   yes           line load (root cause)
+03 Dec 19:44             +2.1 / +2.2 +16.8 / +24.8     at normal            4.0    line load / line load   yes           line load (root cause)
+04 Dec 05:29             -7.3 / -6.9   +5.9 / +5.8 +14.4 / +14.8            0.3  pump fault / pump fault   yes coolant flow (intermediate step)
+04 Dec 06:29             -9.3 / -8.5 +17.7 / +17.0 +25.0 / +25.0            0.5  pump fault / pump fault   yes coolant flow (intermediate step)
+04 Dec 12:59           +13.7 / +12.0   +9.5 / +8.4 +32.9 / +30.6            1.7  pump fault / pump fault   yes coolant flow (intermediate step)
+04 Dec 14:59           +16.8 / +14.6 +11.3 / +10.1 +36.0 / +32.5            2.3  pump fault / pump fault   yes coolant flow (intermediate step)
+
 3. The graph keeps updating
 ---------------------------
 New link 'load → coolant_flow' first detected in the window ending 01 Dec 02:59 (pump wear began 30 Nov 15:00).
@@ -84,5 +128,11 @@ New link 'load → coolant_flow' first detected in the window ending 01 Dec 02:5
 Increase coolant flow 15%             -0.237            -0.246                   -0.076             0.041                    0.235
      Cool the cabinet 20%              0.000             0.000                   -0.053             0.000                    0.058
        Damp vibration 30%              0.000             0.000                   -0.001             0.000                    0.002
+
+5. Root-cause attribution (both incidents)
+------------------------------------------
+Moments checked: 12. Mean absolute error of the twin's shares: 2.5 points of trip risk.
+Top root cause matches the simulator at 12 of 12 moments.
+Typical approach (flag the most abnormal reading). What the flagged reading really was: root cause 5, intermediate step 4, symptom 3 (of 12 moments). Readings flagged: coolant flow 4, line load 3, motor temperature 2, pump fault 2, vibration 1. It was the true top root cause at 4 of 12 moments.
 
 Charts and tables saved in C:\Users\prabh\OneDrive\Desktop\CausalTwin\causaltwin\causaltwin\results

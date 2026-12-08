@@ -8,10 +8,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from causaltwin.engine import CausalTwinEngine, EngineConfig  # noqa: E402
-from causaltwin.evaluate import graph_check  # noqa: E402
+from causaltwin.evaluate import graph_check, true_attribution  # noqa: E402
 from causaltwin.ingest import align_feeds  # noqa: E402
 from causaltwin.plant import VARIABLES, Plant, PlantConfig  # noqa: E402
 from causaltwin.planner import InterventionPlanner  # noqa: E402
+from causaltwin.rootcause import attribute, normal_levels, root_causes  # noqa: E402
 
 RUN = Plant(PlantConfig(seed=7)).simulate()
 FRAME = align_feeds(**RUN.raw)
@@ -44,6 +45,18 @@ def test_recommendation_works_in_reality():
     real = Plant(RUN.config).true_risk(RUN, NOW, do=rec.plans[0].multipliers())
     assert real < 0.45
     assert set(rec.negligible) == {"cabinet_temp", "vibration"}
+
+
+def test_root_cause_matches_truth():
+    roots = root_causes(SNAP.graph)
+    assert roots == ["ambient_temp", "load", "pump_fault"]
+    normal = normal_levels(FRAME, SNAP.fit_start, SNAP.fit_end, roots)
+    twin = attribute(SNAP.twin, SNAP.state, roots, normal)
+    true = true_attribution(RUN, NOW, twin)
+    assert twin.top() is not None and twin.top() == true.top()
+    for attr in (twin, true):
+        assert abs(sum(attr.points.values()) - attr.total) < 1e-9
+        assert abs(attr.total - 100 * (attr.risk_now - attr.risk_normal)) < 1e-9
 
 
 if __name__ == "__main__":
