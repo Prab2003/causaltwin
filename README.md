@@ -16,9 +16,10 @@ Start the dashboard (see [Quick start](#quick-start)), then:
 
 1. **Risk alert.** In the sidebar, select **Jump to incident 1 (day 8)**. The alert shows that the trip risk for the next hour exceeds the 40% limit.
 2. **Recommendation.** The **Recommendation** tab gives the smallest change that brings the risk below 40%, the causal path it acts on, and its uncertainty range.
-3. **What-if lab.** Set cabinet temperature to −20%: the correlation model predicts a large drop in risk, while the simulator's ground truth shows no change. Reset it to 0 and set coolant flow to +15%: CausalTwin and the ground truth both show a substantial reduction, while the correlation model predicts almost none.
-4. **Causal graph.** Select "Compare with the simulator's true graph": every discovered link is correct (shown in green), and the cabinet has no causal path to a trip.
-5. **Proof.** The **Proof** tab scores both models against the ground truth. Averaged over both incidents, CausalTwin's error for the two effective fixes is about 4 percentage points, against about 23 for the correlation model (see [Results](#results)).
+3. **Root cause.** The **Root cause** tab explains why the risk is high: how many points of risk each root cause (pump fault, outside air, line load) adds, with the simulator's own breakdown alongside. The pump fault has the largest share. Motor temperature, a reading a conventional alarm would flag, is listed as a symptom, not a cause.
+4. **What-if lab.** Set cabinet temperature to −20%: the correlation model predicts a large drop in risk, while the simulator's ground truth shows no change. Reset it to 0 and set coolant flow to +15%: CausalTwin and the ground truth both show a substantial reduction, while the correlation model predicts almost none.
+5. **Causal graph.** Select "Compare with the simulator's true graph": every discovered link is correct (shown in green), and the cabinet has no causal path to a trip.
+6. **Proof.** The **Proof** tab scores both models against the ground truth. Averaged over both incidents, CausalTwin's error for the two effective fixes is about 4 percentage points, against about 23 for the correlation model (see [Results](#results)).
 
 A conventional failure model can say "the motor will probably trip in the next hour". It cannot say whether turning down the line, opening the coolant valve or cooling the electrical cabinet would actually help, because it only knows which readings move together. CausalTwin learns *what causes what* from the plant's own data, simulates interventions on that causal model, and recommends the cheapest change that brings the risk under a target, with an honest measure of how sure it is.
 

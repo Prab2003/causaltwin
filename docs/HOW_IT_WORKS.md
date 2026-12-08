@@ -1,6 +1,6 @@
 # How CausalTwin works: a plain-language guide
 
-This guide explains every part of the project without assuming a background in statistics. Read it top to bottom once, run the demo, then come back to the "Questions judges may ask" section.
+This guide explains every part of the project without assuming a background in statistics. Read it top to bottom once, then run the demo.
 
 ## The idea in one minute
 
@@ -92,6 +92,14 @@ Every 6 hours the engine rebuilds the graph and the twin from the most recent 4 
 
 Because the plant is simulated, we can apply any intervention to the *real* plant and see what actually happens. The Proof tab and `run_demo.py` compare CausalTwin and the correlation model against that truth.
 
+### 8. Explain why the risk is high (`rootcause.py`)
+
+An alarm says the risk is high; the next question is *why*. Follow the arrows backwards from "trip". The variables where those chains start are the **root causes**: outside air temperature, line load and pump fault. Motor temperature and vibration are *symptoms*: they show the problem but do not start it.
+
+For each root cause, "normal" is its median over the 4-day learning window (the pump is normally off). The twin then asks "what would the risk be if these causes were back at normal?" for every combination of them, and splits the difference fairly between the causes (the *Shapley value*). The shares add up to the total, and a negative share means a cause is currently helping, such as cool night air.
+
+The simulator answers the same questions, so the explanation can be checked: at 12 high-risk moments, the twin's shares were off by 2.5 points on average, and it named the same main cause every time.
+
 ## Words you will hear
 
 - **Causal graph:** a map of arrows, each meaning "directly causes".
@@ -102,59 +110,17 @@ Because the plant is simulated, we can apply any intervention to the *real* plan
 - **Bootstrap:** repeating an analysis on resampled data to see how stable the answer is.
 - **Monte Carlo:** running many random futures and counting outcomes.
 - **Digital twin:** a model of a real system that you can experiment on safely.
+- **Root cause:** where a chain of causes leading to a trip starts; nothing else in the graph causes it.
+- **Symptom:** a reading that shows the problem but does not start it (motor temperature, vibration).
+- **Shapley value:** a fair way to split a total between contributors that interact: each one's average contribution over every order in which they could be added.
 
 ## Dashboard tour (`streamlit run app.py`)
 
 - **Sidebar:** pick the seed, switch pump wear on or off, move through time (day 8 and day 14 end in incidents), and set the acceptable risk.
 - **Monitor:** both models' risk over the last 24 hours and the current readings.
-- **Causal graph:** the discovered arrows with their bootstrap confidence. Tick "compare with the true graph" to colour them correct or false. Below, link strengths over time show the pump-wear link appearing.
-- **What-if lab:** move the sliders and compare three answers: CausalTwin, the correlation model, and the simulator's ground truth. Watch the motor temperature forecast and the downstream effects.
 - **Recommendation:** the cheapest plan, its 90% risk range, the share of twins meeting the target, why it works, and what reality says.
+- **Root cause:** why the risk is high right now: each root cause's share in points (orange raises the risk, teal lowers it), its causal path, the symptoms, the simulator's own breakdown, and the "most abnormal readings" a conventional alarm would show.
+- **What-if lab:** move the sliders and compare three answers: CausalTwin, the correlation model, and the simulator's ground truth. Watch the motor temperature forecast and the downstream effects.
+- **Causal graph:** the discovered arrows with their bootstrap confidence. Tick "compare with the true graph" to colour them correct or false. Below, link strengths over time show the pump-wear link appearing.
 - **Proof:** average error of both models' what-if predictions at alert moments.
 - **Data:** the three raw feeds and the aligned table.
-
-## Questions judges may ask
-
-**Why not just use feature importance from the ML model?**
-Feature importance tells you what *predicts* the outcome, not what *changes* it. In our day-8 test the correlation model claimed that cooling the electrical cabinet would cut trip risk by about 9 points on average. In reality it changes nothing, because the cabinet only follows the outside air.
-
-**How do you know the arrows point the right way?**
-Every test compares a variable one minute ago with another variable now. The future cannot cause the past, so direction comes from time order.
-
-**What if two sensors are almost copies of each other, like vibration and motor temperature?**
-Then the data can barely tell them apart, especially with few trips. That is why rare events use the two-stage shortlist, and why every link shows its bootstrap confidence. The motor → trip link was found in 80–100% of runs.
-
-**Why simulated data?**
-With real data nobody knows the true causes, so you cannot prove the system is right. Simulation gives an answer key. The engine itself does not depend on the simulator: give `align_feeds` real feeds and everything except the ground-truth checks works the same.
-
-**What are the main assumptions?**
-Causes act with at least a one-minute delay, important variables are measured (no hidden common causes), relationships are roughly linear for sensors, and the plant is stable within one 4-day window. These are in the README's limitations section.
-
-**How accurate is it?**
-Across 6 different random plants and 24 windows, discovery had 96.7% precision and 98.9% recall. The twin's what-if errors averaged about 4 points, against about 23 for the correlation model. The recommended plans brought real risk to 28% and 37% against a 40% target.
-
-**Does it scale?**
-Discovery takes about 0.2 seconds for 9 variables and 5,760 minutes; the full bootstrap about 4 seconds. Cost grows with the number of variables, but each variable's tests are independent of the others, so they can run in parallel on more machines.
-
-**What would you do next?**
-Nonlinear independence tests, detecting hidden common causes, plugging in a real dataset, and learning lever costs from operators.
-
-**Did you use AI?**
-Yes, AI-assisted coding is allowed under the rules and is disclosed in the README. Be ready to explain any file using this guide.
-
-## Demo video script (under 5 minutes)
-
-1. **0:00–0:30, the problem.** "Most AI can predict a failure. It can't tell you what to change. Here's why that matters." Show the problem statement's example sentence.
-2. **0:30–1:15, the trap.** Dashboard at day 8, What-if lab: set cabinet temperature to −20%. The correlation model says the risk drops; ground truth says nothing happens. Then set coolant flow +15%: the twin and the truth agree.
-3. **1:15–2:00, the graph.** Causal graph tab, tick "compare with true graph": all arrows green. Explain conditioning with the cabinet example in one sentence.
-4. **2:00–2:45, the recommendation.** Move to day 14. Recommendation tab: read the plan, its range, why it works, and the ground-truth check.
-5. **2:45–3:30, the graph learns.** Show the link-strength chart: the line load → coolant flow arrow appears after the pump starts wearing out, and the day-14 recommendation reflects it.
-6. **3:30–4:15, proof.** Proof tab bar chart and the README results table: about 4 points of error versus about 23.
-7. **4:15–4:45, limits and next steps.** Simulated data, the assumptions, what you would build next.
-
-## Submission checklist
-
-- Push the folder to a **public** GitHub repository (in VS Code: Source Control, then "Publish to GitHub").
-- Record the demo video, upload it (YouTube unlisted or Google Drive with link sharing on) and test the link in a private browser window.
-- Make the presentation following the official PPT format, export to PDF, put it on Google Drive with "Anyone with the link can view".
-- Fill in the submission form before the deadline and keep a screenshot of the confirmation.
