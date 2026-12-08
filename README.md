@@ -151,6 +151,6 @@ docs/HOW_IT_WORKS.md    plain-language guide to the method
 
 ## Technology and credits
 
-Python, NumPy, pandas, scikit-learn (the gradient-boosting baseline), NetworkX (paths in the graph), Matplotlib (report charts) and Streamlit (dashboard). Causal discovery and the twin are implemented from scratch in NumPy. The rare-event discovery stage follows the two-stage idea of PCMCI: J. Runge et al., *Detecting and quantifying causal associations in large nonlinear time series datasets*, Science Advances 5(11), 2019. Interventions follow Pearl's do-operator.
+Python, NumPy, pandas, scikit-learn (the gradient-boosting baseline), NetworkX (paths in the graph), Matplotlib (report charts), Streamlit (dashboard) and Altair (root-cause chart). Causal discovery and the twin are implemented from scratch in NumPy. The rare-event discovery stage follows the two-stage idea of PCMCI: J. Runge et al., *Detecting and quantifying causal associations in large nonlinear time series datasets*, Science Advances 5(11), 2019. Interventions follow Pearl's do-operator.
 
 **AI assistance:** this project was developed with AI-assisted coding (Claude by Anthropic), as permitted by the SNH'26 rules on AI tools.
