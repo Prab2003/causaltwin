@@ -249,17 +249,17 @@ st.write("Finds why the motor is about to trip, and the smallest change that wou
 
 with st.expander("How to read this page", expanded=True):
     st.markdown(
-        "1. **Alert.** The status box below shows whether the trip risk for the next hour exceeds the "
+        "1. **Risk alert.** The status box below shows whether the trip risk for the next hour exceeds the "
         "acceptable limit set in the sidebar. The sidebar buttons jump to the two staged incidents.\n"
-        "2. **Recommendation.** The **Recommendation** tab gives the smallest change that brings the risk "
-        "below the limit, and the causal path it acts on.\n"
-        "3. **Root cause.** The **Root cause** tab explains why the risk is high right now: how many points "
-        "of the risk each root cause adds, checked against the simulator's ground truth.\n"
+        "2. **Recommendation.** The smallest change that brings the risk below the limit, and the causal "
+        "path it acts on.\n"
+        "3. **Root cause.** Why the risk is high right now: how many points of the risk each root cause "
+        "adds, checked against the simulator's ground truth.\n"
         "4. **What-if lab.** Test any change and compare three predictions: CausalTwin, a conventional "
         "correlation-based model, and the simulator's ground truth.\n"
-        "5. **Causal graph.** The **Causal graph** tab shows the cause-and-effect structure behind the "
-        "recommendation, with the confidence of each link.\n"
-        "6. **Proof.** The **Proof** tab measures how far each model's predictions are from the ground truth."
+        "5. **Causal graph.** The cause-and-effect structure behind the recommendation, with the confidence "
+        "of each link.\n"
+        "6. **Proof.** How far each model's predictions are from the ground truth."
     )
 
 risk = snap.twin.forecast(state).risk
@@ -273,11 +273,12 @@ c4.metric("Motor temperature", f"{state['motor_temp']:.1f} °C")
 st.caption(f"Now: {sim_label(snap.timestamp)}. Twin last rebuilt at {sim_label(frame.index[snap.fit_end - 1])} "
            f"from {window_days:g} days of history.")
 if risk > target:
-    st.error(f"Trip risk is above the acceptable {pct(target)}. See the recommendation tab.")
+    st.error(f"Risk alert: trip risk is above the acceptable {pct(target)}. "
+             "See the Root cause and Recommendation tabs.")
 else:
-    st.success(f"Trip risk is within the acceptable {pct(target)}.")
+    st.success(f"Risk alert: none. Trip risk is within the acceptable {pct(target)}.")
 
-tabs = st.tabs(["Monitor", "Causal graph", "What-if lab", "Recommendation", "Root cause", "Proof", "Data"])
+tabs = st.tabs(["Monitor", "Recommendation", "Root cause", "What-if lab", "Causal graph", "Proof", "Data"])
 
 # ---------- monitor ----------
 with tabs[0]:
@@ -295,7 +296,7 @@ with tabs[0]:
     st.dataframe(readings, hide_index=True)
 
 # ---------- causal graph ----------
-with tabs[1]:
+with tabs[4]:
     tab_intro("The cause-and-effect structure learned from the data. Readings that are correlated but not "
               "causally linked have no arrow between them.")
     compare = st.checkbox("Compare with the simulator's true graph", value=False)
@@ -325,7 +326,7 @@ with tabs[1]:
                "longer keep the coolant flowing. Horizontal axis: simulation day.")
 
 # ---------- what-if lab ----------
-with tabs[2]:
+with tabs[3]:
     tab_intro("Test a change before applying it to the machine, and compare the predictions of CausalTwin, "
               "a conventional correlation-based model and the simulator's ground truth.")
     st.write("Hold a change for the next hour and see what the twin expects to happen downstream.")
@@ -364,7 +365,7 @@ with tabs[2]:
                "The twin lets the change ripple through the causal graph, the way the plant would.")
 
 # ---------- recommendation ----------
-with tabs[3]:
+with tabs[1]:
     tab_intro("The smallest change that brings the trip risk below the acceptable limit, and the causal "
               "path it acts on.")
     rec = load_plan(seed, degrade, now, window_days, alpha, n_boot, target, robust)
@@ -395,7 +396,7 @@ with tabs[3]:
                "coolant), so the planner prefers the cheapest way to reach the target.")
 
 # ---------- root cause ----------
-with tabs[4]:
+with tabs[2]:
     tab_intro("Why is the trip risk high right now? How many points of the next-hour trip risk each root "
               "cause adds, compared with its normal level.")
     why, why_true, ranked = load_rootcause(seed, degrade, now, window_days, alpha, n_boot)

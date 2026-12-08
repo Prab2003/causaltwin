@@ -14,7 +14,7 @@ Unplanned equipment failures are costly. Most predictive-maintenance models can 
 
 Start the dashboard (see [Quick start](#quick-start)), then:
 
-1. **Alert.** In the sidebar, select **Jump to incident 1 (day 8)**. The alert shows that the trip risk for the next hour exceeds the 40% limit.
+1. **Risk alert.** In the sidebar, select **Jump to incident 1 (day 8)**. The alert shows that the trip risk for the next hour exceeds the 40% limit.
 2. **Recommendation.** The **Recommendation** tab gives the smallest change that brings the risk below 40%, the causal path it acts on, and its uncertainty range.
 3. **What-if lab.** Set cabinet temperature to −20%: the correlation model predicts a large drop in risk, while the simulator's ground truth shows no change. Reset it to 0 and set coolant flow to +15%: CausalTwin and the ground truth both show a substantial reduction, while the correlation model predicts almost none.
 4. **Causal graph.** Select "Compare with the simulator's true graph": every discovered link is correct (shown in green), and the cabinet has no causal path to a trip.
