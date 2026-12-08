@@ -201,7 +201,7 @@ def main():
     print(f"Typical approach (flag the most abnormal reading). What the flagged reading really was: {by_role} "
           f"(of {n} moments). Readings flagged: {readings}. It was the true top root cause at "
           f"{s['most abnormal is top cause']} of {n} moments.")
-    print(f"\nCharts and tables saved in {OUT.resolve()}")
+    print(f"\nCharts and tables saved in {OUT.as_posix()}/")
 
 
 if __name__ == "__main__":

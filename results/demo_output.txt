@@ -135,4 +135,4 @@ Moments checked: 12. Mean absolute error of the twin's shares: 2.5 points of tri
 Top root cause matches the simulator at 12 of 12 moments.
 Typical approach (flag the most abnormal reading). What the flagged reading really was: root cause 5, intermediate step 4, symptom 3 (of 12 moments). Readings flagged: coolant flow 4, line load 3, motor temperature 2, pump fault 2, vibration 1. It was the true top root cause at 4 of 12 moments.
 
-Charts and tables saved in C:\Users\prabh\OneDrive\Desktop\CausalTwin\causaltwin\causaltwin\results
+Charts and tables saved in results/
